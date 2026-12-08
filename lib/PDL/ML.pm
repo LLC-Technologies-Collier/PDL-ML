@@ -26,7 +26,7 @@ my %EXT_TO_BACKEND = (
     '.torchscript' => 'libtorch',
 );
 
-my $DEVICE_RE = qr/\A(?:auto|cpu|(?:cuda|edgetpu|gpu)(?::\d+)?)\z/;
+my $DEVICE_RE = qr/\A(?:auto|cpu|(?:cuda|edgetpu|npu|gpu)(?::\d+)?)\z/;
 
 sub register_backend {
     my ($class, $name, $pkg, $exts) = @_;
@@ -80,7 +80,7 @@ sub _resolve_uri {
 sub _validate_opts {
     my (%opts) = @_;
     if (defined $opts{device} && $opts{device} !~ $DEVICE_RE) {
-        croak "Invalid device '$opts{device}': expected auto, cpu, cuda[:N], edgetpu[:N], or gpu[:N]";
+        croak "Invalid device '$opts{device}': expected auto, cpu, cuda[:N], edgetpu[:N], npu[:N], or gpu[:N]";
     }
     return;
 }
