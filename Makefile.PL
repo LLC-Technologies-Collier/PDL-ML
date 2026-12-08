@@ -2,6 +2,7 @@ use 5.010;
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
+use PDL::Core::Dev;
 
 WriteMakefile(
     NAME               => 'PDL::ML',
@@ -13,6 +14,7 @@ WriteMakefile(
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
         'ExtUtils::MakeMaker' => '6.52',
+        'PDL'                 => '2.093',
     },
     PREREQ_PM => {
         'Carp'     => '0',
@@ -54,3 +56,10 @@ WriteMakefile(
     },
     clean => { FILES => 'PDL-ML-*' },
 );
+
+{
+    package MY;
+    sub postamble {
+        return PDL::Core::Dev->can('pdldoc_add') ? PDL::Core::Dev::pdldoc_add() : '';
+    }
+}
