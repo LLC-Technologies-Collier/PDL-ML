@@ -1,0 +1,10 @@
+^\.git/
+^\.github/
+^blib/
+^Makefile$
+^Makefile\.old$
+^MYMETA\.
+^pm_to_blib$
+^PDL-ML-
+\.bak$
+~$
