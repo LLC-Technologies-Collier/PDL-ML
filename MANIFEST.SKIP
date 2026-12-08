@@ -8,3 +8,4 @@
 ^PDL-ML-
 \.bak$
 ~$
+^dot-git/
