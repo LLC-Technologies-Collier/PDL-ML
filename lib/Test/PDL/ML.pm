@@ -5,11 +5,12 @@ use strict;
 use warnings;
 use Carp qw(croak);
 use Exporter qw(import);
+use File::Temp qw(tempdir);
 use Test::More;
 use PDL::Types ();
 
-our $VERSION = '0.001';
-our @EXPORT  = qw(is_runner_compliant);
+our $VERSION = '0.002';
+our @EXPORT  = qw(is_runner_compliant is_estimator_compliant);
 
 sub is_runner_compliant {
     my ($class, %opts) = @_;
@@ -82,6 +83,57 @@ sub is_runner_compliant {
     };
 }
 
+sub is_estimator_compliant {
+    my ($class, %opts) = @_;
+    croak 'Estimator class name required' unless defined $class && length $class;
+    my $X = $opts{X} // croak 'X option is required';
+    my $y = $opts{y} // croak 'y option is required';
+    my $X_test   = $opts{X_test}   // $X;
+    my $new_opts = $opts{new_opts} // {};
+    my $tol      = $opts{tol}      // 1e-4;
+    my $ext      = $opts{ext}      // '.model';
+
+    subtest "PDL::ML estimator compliance: $class" => sub {
+        for my $meth (qw(
+            engine_name backend_version new fit predict save load CLONE_SKIP
+        )) {
+            can_ok($class, $meth);
+        }
+
+        my $name = $class->engine_name;
+        ok(defined $name && length $name, "engine_name returns non-empty string ('$name')");
+
+        my $ver = $class->backend_version;
+        ok(defined $ver && length $ver, "backend_version returns non-empty string ('$ver')");
+
+        is($class->CLONE_SKIP, 1, 'CLONE_SKIP returns 1');
+
+        my $est = $class->new(%{$new_opts});
+        ok(defined $est && ref($est), "$class->new returned an object");
+
+        eval { $est->predict($X_test) };
+        ok($@, 'predict() before fit() croaks');
+
+        my $fitted = $est->fit($X, $y);
+        ok(defined $fitted && ref($fitted), 'fit() returns estimator object');
+
+        my $preds = $fitted->predict($X_test);
+        isa_ok($preds, 'PDL', 'predict($X_test) returns a PDL ndarray');
+
+        my $dir  = tempdir(CLEANUP => 1);
+        my $path = "$dir/estimator$ext";
+        ok($fitted->save($path), 'save($path) succeeded');
+        ok(-s $path, 'saved model file is non-empty');
+
+        my $reloaded = $class->load($path);
+        ok(defined $reloaded && ref($reloaded), "$class->load returned an object");
+        my $preds2 = $reloaded->predict($X_test);
+        isa_ok($preds2, 'PDL', 'reloaded predict($X_test) returns a PDL ndarray');
+        my $max_diff = abs($preds->double - $preds2->double)->max;
+        ok($max_diff <= $tol, "reloaded predictions match original within $tol (max diff=$max_diff)");
+    };
+}
+
 1;
 __END__
 
@@ -117,6 +169,13 @@ Backend distributions C<use Test::PDL::ML;> directly without skip guards.
 Runs a L<Test::More/subtest> verifying the full C<PDL::ML> runner contract
 against C<$class>. Required options: C<model_path>, C<sample_input>. Optional:
 C<load_opts> (hashref passed to C<< $class->load >>).
+
+=head2 is_estimator_compliant($class, %opts)
+
+Runs a L<Test::More/subtest> verifying the C<PDL::ML> stateful estimator
+contract (C<engine_name>, C<backend_version>, C<new>, C<fit>, C<predict>,
+C<save>, C<load>, C<CLONE_SKIP>) against C<$class>. Required options: C<X>,
+C<y>. Optional: C<X_test>, C<new_opts>, C<tol>, C<ext>.
 
 =head1 AUTHOR
 
