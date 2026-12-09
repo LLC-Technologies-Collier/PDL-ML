@@ -18,11 +18,19 @@ jobs:
         perl-version: ['5.40']
     steps:
       - uses: actions/checkout@v4
+      - name: 'ci-dist: target-setup-perl'
+        uses: PDLPorters/devops/github-actions/ci-dist@master
+        with:
+          target-setup-perl: true
+          perl-version: ${{ matrix.perl-version }}
+      - name: Install PDL dependencies
+        uses: PDLPorters/devops/github-actions/install-dep-pdl-dep@master
       - name: 'ci-dist: target-all'
         uses: PDLPorters/devops/github-actions/ci-dist@master
         with:
-          perl-version: ${{ matrix.perl-version }}
+          target-setup-perl: false
           target-install-dist-perl-deps: true
+          dist-perl-deps-configure: PDL
           target-test: true
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
