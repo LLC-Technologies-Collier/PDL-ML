@@ -1,5 +1,9 @@
 Revision history for PDL-ML
 
+0.005  2026-12-21
+        - Add is_ndarray_backend_compliant and is_checkpoint_compatible helpers to Test::PDL::ML.
+        - Add maint/verify-readme Dockerfiles for Debian, Rocky Linux, and Ubuntu.
+
 0.004  2026-12-19
         - Fold PDL::ML::Profile and bin/pdl-ml-profile into PDL-ML.
 
