@@ -43,14 +43,11 @@ jobs:
 
   windows-ci:
     runs-on: windows-2022
-    container:
-      image: us-docker.pkg.dev/perl-cloud-ci/perl-cloud-ci-images/pdl-ml-ci-windows:5.42-pdl-base
     steps:
       - uses: actions/checkout@v4
       - name: Build and test on Windows (Strawberry Perl PDL container)
-        shell: powershell
+        shell: pwsh
         run: |
-          cpanm --installdeps .
-          perl Makefile.PL
-          gmake
-          gmake test
+          docker run --rm -v "${{ github.workspace }}:C:\src" -w C:\src `
+            us-docker.pkg.dev/perl-cloud-ci/perl-cloud-ci-images/pdl-ml-ci-windows:5.42-pdl-base `
+            powershell -NoProfile -Command "cpanm --installdeps .; if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }; perl Makefile.PL; if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }; gmake; if (`$LASTEXITCODE -ne 0) { exit `$LASTEXITCODE }; gmake test; exit `$LASTEXITCODE"
