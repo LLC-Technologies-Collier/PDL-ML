@@ -1,0 +1,44 @@
+# escape=`
+FROM mcr.microsoft.com/windows/servercore:ltsc2022
+
+SHELL ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop';"]
+
+RUN New-Item -ItemType Directory -Force -Path C:\opt\downloads, C:\opt\strawberry-pdl | Out-Null
+
+# 1. Strawberry Perl 5.42.3.2-64bit-PDL (UCRT64, PDL 2.106 pre-installed)
+RUN curl.exe -4 -fSL -o C:\opt\downloads\sp-pdl.zip `
+      "https://github.com/StrawberryPerl/Perl-Dist-Strawberry/releases/download/SP_54232_64bit_UCRT/strawberry-perl-5.42.3.2-64bit-PDL.zip"; `
+    tar.exe -xf C:\opt\downloads\sp-pdl.zip -C C:\opt\strawberry-pdl; `
+    Remove-Item -Force C:\opt\downloads\sp-pdl.zip
+
+# 2. MSYS2 UCRT64 toolchain + Arrow, DuckDB, MLPack, Armadillo, Ensmallen, OpenBLAS, pkgconf
+RUN curl.exe -4 -fSL -o C:\opt\downloads\msys2.exe `
+      "https://github.com/msys2/msys2-installer/releases/download/nightly-x86_64/msys2-base-x86_64-latest.sfx.exe"; `
+    & C:\opt\downloads\msys2.exe -y -oC:\; `
+    Remove-Item -Force C:\opt\downloads\msys2.exe; `
+    & C:\msys64\usr\bin\bash.exe -lc "pacman -Syu --noconfirm && pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-arrow mingw-w64-ucrt-x86_64-duckdb mingw-w64-ucrt-x86_64-mlpack mingw-w64-ucrt-x86_64-armadillo mingw-w64-ucrt-x86_64-ensmallen mingw-w64-ucrt-x86_64-openblas && pacman -Scc --noconfirm"
+
+# 3. Visual Studio 2022 Build Tools (for MSVC extern "C" bridge DLLs: LibTorch / TensorRT)
+RUN curl.exe -4 -fSL -o C:\opt\downloads\vs_buildtools.exe "https://aka.ms/vs/17/release/vs_buildtools.exe"; `
+    Start-Process -Wait -FilePath C:\opt\downloads\vs_buildtools.exe -ArgumentList '--quiet','--wait','--norestart','--nocache','--installPath','C:\BuildTools','--add','Microsoft.VisualStudio.Workload.VCTools','--includeRecommended'; `
+    Remove-Item -Force C:\opt\downloads\vs_buildtools.exe
+
+# 4. Official Windows ONNX Runtime 1.32.0
+RUN curl.exe -4 -fSL -o C:\opt\downloads\ort.zip `
+      "https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-win-x64-1.32.0.zip"; `
+    tar.exe -xf C:\opt\downloads\ort.zip -C C:\opt; `
+    Move-Item C:\opt\onnxruntime-win-x64-* C:\opt\ort; `
+    Remove-Item -Force C:\opt\downloads\ort.zip
+
+# 5. Official Windows LibTorch 2.14.1 (CPU)
+RUN curl.exe -4 -fSL -o C:\opt\downloads\libtorch.zip `
+      "https://download.pytorch.org/libtorch/cpu/libtorch-win-shared-with-deps-2.14.1%2Bcpu.zip"; `
+    tar.exe -xf C:\opt\downloads\libtorch.zip -C C:\opt; `
+    Remove-Item -Force C:\opt\downloads\libtorch.zip
+
+ENV ONNXRUNTIME_ROOT="C:/opt/ort" `
+    LIBTORCH_DIR="C:/opt/libtorch" `
+    PATH="C:\msys64\ucrt64\bin;C:\opt\strawberry-pdl\perl\site\bin;C:\opt\strawberry-pdl\perl\bin;C:\opt\strawberry-pdl\c\bin;C:\opt\ort\lib;C:\opt\libtorch\lib;C:\Windows\system32;C:\Windows"
+
+# Smoke-test Perl + PDL inside image
+RUN perl -MPDL -e 'print "Perl=$] PDL=$PDL::VERSION\n"'
