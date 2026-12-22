@@ -7,7 +7,7 @@ RUN New-Item -ItemType Directory -Force -Path C:\opt\downloads, C:\opt\strawberr
 
 # 1. Strawberry Perl 5.42.3.2-64bit-PDL (UCRT64, PDL 2.106 pre-installed)
 RUN curl.exe -4 -fSL -o C:\opt\downloads\sp-pdl.zip `
-      "https://github.com/StrawberryPerl/Perl-Dist-Strawberry/releases/download/SP_54232_64bit_UCRT/strawberry-perl-5.42.3.2-64bit-PDL.zip"; `
+      "https://github.com/StrawberryPerl/Perl-Dist-Strawberry/releases/download/SP_54232_64bit/strawberry-perl-5.42.3.2-64bit-PDL.zip"; `
     tar.exe -xf C:\opt\downloads\sp-pdl.zip -C C:\opt\strawberry-pdl; `
     Remove-Item -Force C:\opt\downloads\sp-pdl.zip
 
