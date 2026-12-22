@@ -40,3 +40,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build tutorial Dockerfile
         run: docker build -t pdl-ml-verify .
+
+  windows-ci:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: '5.40'
+          distribution: strawberry
+      - name: Build and test on Windows
+        shell: pwsh
+        run: |
+          cpanm --installdeps .
+          perl Makefile.PL
+          gmake
+          gmake test
