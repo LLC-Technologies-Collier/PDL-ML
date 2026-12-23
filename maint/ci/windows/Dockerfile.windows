@@ -1,5 +1,5 @@
 # escape=`
-FROM us-docker.pkg.dev/perl-cloud-ci/perl-cloud-ci-images/pdl-ml-ci-windows:5.42-pdl-base
+FROM cjacgoog/pdl-ml-ci-windows:5.42-pdl-base
 
 SHELL ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$ErrorActionPreference = 'Stop';"]
 
@@ -23,4 +23,5 @@ ENV ONNXRUNTIME_ROOT="C:/opt/ort" `
     LIBTORCH_DIR="C:/opt/libtorch" `
     PATH="C:\msys64\ucrt64\bin;C:\opt\strawberry-pdl\perl\site\bin;C:\opt\strawberry-pdl\perl\bin;C:\opt\strawberry-pdl\c\bin;C:\opt\ort\lib;C:\opt\libtorch\lib;C:\Windows\system32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
 
+RUN cpanm Alien::Arrow Alien::DuckDB Alien::libonnxruntime Alien::LibTorch Alien::MLPack Alien::XGBoost Alien::SentencePiece Alien::FAISS
 RUN perl -MPDL -e 'print qq(Perl=$] PDL=$PDL::VERSION\n)'
