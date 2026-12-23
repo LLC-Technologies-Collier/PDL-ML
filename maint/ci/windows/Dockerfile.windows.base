@@ -23,6 +23,9 @@ RUN curl.exe -4 -fSL -o C:\opt\downloads\vs_buildtools.exe "https://aka.ms/vs/17
     Start-Process -Wait -FilePath C:\opt\downloads\vs_buildtools.exe -ArgumentList '--quiet','--wait','--norestart','--nocache','--installPath','C:\BuildTools','--add','Microsoft.VisualStudio.Workload.VCTools','--includeRecommended'; `
     Remove-Item -Force C:\opt\downloads\vs_buildtools.exe
 
-ENV PATH="C:\msys64\ucrt64\bin;C:\opt\strawberry-pdl\perl\site\bin;C:\opt\strawberry-pdl\perl\bin;C:\opt\strawberry-pdl\c\bin;C:\Windows\system32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
+# 4. Add git (for CMake FetchContent in Alien::*) and OpenMP (for Alien::XGBoost)
+RUN & C:\msys64\usr\bin\bash.exe -lc 'pacman -Syu --noconfirm && pacman -S --noconfirm --needed git mingw-w64-ucrt-x86_64-libgomp && pacman -Scc --noconfirm'
+
+ENV PATH="C:\msys64\ucrt64\bin;C:\msys64\usr\bin;C:\opt\strawberry-pdl\perl\site\bin;C:\opt\strawberry-pdl\perl\bin;C:\opt\strawberry-pdl\c\bin;C:\Windows\system32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
 
 RUN perl -MPDL -e 'print qq(Perl=$] PDL=$PDL::VERSION\n)'
