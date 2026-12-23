@@ -21,7 +21,7 @@ RUN curl.exe -4 -fSL -o C:\opt\downloads\libtorch.zip `
 
 ENV ONNXRUNTIME_ROOT="C:/opt/ort" `
     LIBTORCH_DIR="C:/opt/libtorch" `
-    PATH="C:\msys64\ucrt64\bin;C:\msys64\usr\bin;C:\opt\strawberry-pdl\perl\site\bin;C:\opt\strawberry-pdl\perl\bin;C:\opt\strawberry-pdl\c\bin;C:\opt\ort\lib;C:\opt\libtorch\lib;C:\Windows\system32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
+    PATH="C:\msys64\ucrt64\bin;C:\opt\strawberry-pdl\perl\site\bin;C:\opt\strawberry-pdl\perl\bin;C:\opt\strawberry-pdl\c\bin;C:\opt\ort\lib;C:\opt\libtorch\lib;C:\Windows\system32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0;C:\msys64\usr\bin"
 
 # Align Strawberry Perl C/C++ runtime DLLs with MSYS2 UCRT64 GCC so libduckdb/libmlpack load cleanly
 RUN foreach ($dll in @('libstdc++-6.dll','libgcc_s_seh-1.dll','libwinpthread-1.dll')) { `
