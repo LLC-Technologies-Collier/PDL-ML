@@ -150,6 +150,7 @@ system('git', 'tag', '-a', "v$new_version", '-m', "Release v$new_version") == 0 
 
 print "\n=== [release] Release v$new_version prepared locally ===\n";
 print "Next steps (run after final review):\n";
-print "  1. git push upstream main --follow-tags\n";
-print "  2. cpan-upload *-v?$new_version.tar.gz   (<= 10 packages / 5 min, dependency-tier order)\n";
-print "  3. Import tarball into salsa/<deb-source-pkg> via gbp import-orig && lintian -I\n";
+print "  1. Upstream Git:  git push upstream main --follow-tags\n";
+print "  2. PAUSE / CPAN:  cpan-upload *-v?$new_version.tar.gz   (<= 10 packages / 5 min, dependency-tier order)\n";
+print "  3. Debian Salsa:  gbp import-orig -> dpkg-buildpackage -S -us -uc -d -> lintian -I -> push to salsa.debian.org/cjac/*\n";
+print "  4. Fedora Rawhide: fedpkg new-sources -> update .spec -> fedpkg mockbuild -> fedpkg push && fedpkg build\n";
