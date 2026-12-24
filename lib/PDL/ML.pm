@@ -144,7 +144,7 @@ __END__
 
 =head1 NAME
 
-PDL::ML - Unified machine learning inference facade for PDL
+PDL::ML - Unified machine learning inference interface for PDL
 
 =head1 SYNOPSIS
 
@@ -166,7 +166,7 @@ PDL::ML - Unified machine learning inference facade for PDL
 The C<PDL::ML> ecosystem is organised into five layers:
 
                   +-----------------------------------+
-                  |     PDL::ML  (Thin Facade)        |
+                  |     PDL::ML  (Thin Interface)     |
                   |  load($path_or_uri | \@uris)      |
                   |  + Engine::Trivial + Test::PDL::ML|
                   +---+------+------------+-------+---+
@@ -190,7 +190,7 @@ The C<PDL::ML> ecosystem is organised into five layers:
 
 =head1 DESCRIPTION
 
-C<PDL::ML> is a pure-Perl, zero-coupling facade modeled on
+C<PDL::ML> is a pure-Perl, zero-coupling interface modeled on
 L<PDL::Graphics::Simple>. It dispatches directly to installed
 C<PDL::ML::Engine::*> backends without requiring any native inference SDKs at
 install time.
