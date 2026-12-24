@@ -218,6 +218,13 @@ Returns the sorted list of canonical names for installed runner backends.
 
 Registers an additional backend class and optional file extensions.
 
+=head1 DESIGN DISCUSSION
+
+Architecture proposals, draft RFCs, and cross-distribution design discussions
+for the C<PDL::ML> ecosystem are hosted on GitHub Discussions:
+
+L<https://github.com/PDLPorters/PDL-ML/discussions>
+
 =head1 AUTHOR
 
 C.J. Collier E<lt>cjac@google.comE<gt>
