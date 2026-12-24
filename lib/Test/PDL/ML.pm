@@ -232,7 +232,7 @@ C.J. Collier E<lt>cjac@google.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright 2026 C.J. Collier and contributors.
+Copyright (c) 2026 Google LLC and contributors.
 
 This library is free software; you can redistribute it and/or modify it under
 the same terms as Perl itself.

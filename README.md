@@ -84,5 +84,5 @@ done_testing();
 
 ## License
 
-Copyright 2026 C.J. Collier and contributors.
+Copyright (c) 2026 Google LLC and contributors.
 Same terms as Perl itself.
