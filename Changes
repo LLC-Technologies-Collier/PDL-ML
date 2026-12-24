@@ -1,6 +1,8 @@
 Revision history for PDL-ML
 
 {{$NEXT}}
+
+0.006  2026-12-24
     - docs: publish public-safe pdl-ecosystem skill in skills/pdl-ecosystem/SKILL.md
     - maint: add reproducible benchmark scripts in maint/benchmarks/
 

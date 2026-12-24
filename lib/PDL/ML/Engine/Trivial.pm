@@ -7,7 +7,7 @@ use Carp qw(croak);
 use PDL::LiteF;
 use PDL::Types ();
 
-our $VERSION = '0.005';
+our $VERSION = '0.006';
 
 sub load {
     my ($class, $path, %opts) = @_;
