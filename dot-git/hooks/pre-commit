@@ -13,4 +13,24 @@ fi
 if perl -MTest::Pod -e 1 2>/dev/null; then
   perl -MTest::Pod -e 'all_pod_files_ok()' >/dev/null
 fi
+
+# Static ecosystem hygiene checks (no Abseil in XS, no bare exit 0 in Makefile.PL, no ->hdr auto-vivification)
+for f in $(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(xs|c|cc|cpp|h)$' || true); do
+  if grep -nE '(#include\s*["<]absl/|absl::)' "$f"; then
+    echo "ERROR: Abseil usage forbidden in Perl XS/bridge ($f)" >&2
+    exit 1
+  fi
+done
+if git diff --cached --name-only --diff-filter=ACM | grep -qx 'Makefile.PL'; then
+  if grep -nE '^\s*exit\s+0\b' Makefile.PL; then
+    echo "ERROR: Bare 'exit 0' forbidden in Makefile.PL (use die \"OS unsupported\\n\")" >&2
+    exit 1
+  fi
+fi
+for f in $(git diff --cached --name-only --diff-filter=ACM | grep -E '^lib/.*\.pm$' || true); do
+  if grep -nE -- '->hdr\b' "$f"; then
+    echo "ERROR: Use ->gethdr instead of ->hdr (auto-vivifies {}) in $f" >&2
+    exit 1
+  fi
+done
 echo "=== [pre-commit] PASSED ==="

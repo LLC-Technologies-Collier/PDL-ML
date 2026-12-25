@@ -32,9 +32,17 @@ sub is_runner_compliant {
 
         for my $meth (qw(
             engine_name backend_version available_devices device
-            integer_type inputs outputs run predict
+            integer_type inputs outputs run predict CLONE_SKIP
         )) {
             can_ok($eng, $meth);
+        }
+        is($class->CLONE_SKIP, 1, 'CLONE_SKIP returns 1');
+
+        if ($sample_input->ndims >= 2) {
+            my @d = $sample_input->dims;
+            if ($d[0] == $d[1]) {
+                diag("NOTE: $class sample_input is square ($d[0]x$d[1]); prefer non-square shapes to catch transposition bugs");
+            }
         }
 
         my $name = $eng->engine_name;

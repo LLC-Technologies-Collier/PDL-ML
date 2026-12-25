@@ -83,6 +83,8 @@ sub predict {
     return $y;
 }
 
+sub CLONE_SKIP { return 1; }
+
 1;
 __END__
 
