@@ -17,6 +17,12 @@ Thank you for contributing to `PDL::ML`, `PDL::IO::*`, and `Alien::*` under `PDL
 - Reject platform-dependent `PDL_IND` (`indx`) at external fixed-width serialization/FFI boundaries with explicit `->long` (`int32`) or `->longlong` (`int64`) cast hints.
 - Use `use PDL::Lite;` (never `use PDL;` or `use PDL::LiteF;`) in OO library modules.
 
+### Function Documentation
+
+- Put each public function in a `=head2` with only its name, under `=head1 FUNCTIONS` or `=head1 METHODS`. Follow it with a `=for ref` line that says in one sentence what it does, and then `=for usage` with an example.
+- `pdldoc` lists nothing else. `pdldoc_add` in `Makefile.PL` alone is not enough.
+- Copy `t/pdldoc.t` from another distribution, such as `PDL-ML-Hub`. It fails if a public function has no description.
+
 ### 3. Low-Precision Dtype Invariants (`bf16`, `f16`, `fp8_e4m3fn`, `int4`)
 - Preserve `NaN`/`±Inf` before rounding, implement IEEE 754 round-to-nearest-even and subnormals for `binary16`, decode `0x7F`/`0xFF` as `NaN` in `fp8_e4m3fn`, and guard against PDL `byte` `BAD` sentinel (`0xFF`) collisions.
 - Accumulate reductions (`sum`, `mean`, `softmax`, LayerNorm) in `float32`, never directly in `bf16`.
