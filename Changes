@@ -2,6 +2,8 @@ Revision history for PDL-ML
 
 {{$NEXT}}
     - Say in CONTRIBUTING.md how to document functions so that pdldoc lists them.
+    - Document every public function under FUNCTIONS or METHODS with a =for ref line, so that pdldoc lists it, and test this in t/pdldoc.t.
+    - Add the issue-notify workflow, which reports issues and pull requests in #pdl.
 
 0.006  2026-12-24
     - docs: publish public-safe pdl-ecosystem skill in skills/pdl-ecosystem/SKILL.md

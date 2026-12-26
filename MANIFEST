@@ -13,3 +13,4 @@ lib/Test/PDL/ML.pm
 t/01-ml.t
 t/02-trivial-compliance.t
 t/03-profile.t
+t/pdldoc.t
