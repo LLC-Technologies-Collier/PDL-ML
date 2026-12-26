@@ -2,6 +2,8 @@
 
 Scripts for measuring the `PDL::ML` and `PDL::IO` distributions. Each one says at the top what it measures and which arguments it takes. They are not part of the CPAN distribution.
 
+[RUNBOOK.md](RUNBOOK.md) is a prompt for a coding agent, or a guide for people, to run all of them on several computers and write a report. `check-report.sh` checks the report against its style rules.
+
 ## Libraries
 
 | Script | Measures |
