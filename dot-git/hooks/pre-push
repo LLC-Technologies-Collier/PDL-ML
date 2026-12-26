@@ -1,21 +1,91 @@
 #!/usr/bin/env bash
+# Checks that keep GitHub Actions green. For each pushed commit:
+#   1. the workflows are valid, and forks cannot send build status to #pdl
+#   2. every file in MANIFEST exists
+#   3. it builds and passes its tests
+#   4. the Debian image that CI builds can be built (needs podman or docker)
+#   5. a push to a PDLPorters branch has passed all of CI on a fork first
+# It tests a clean checkout of the commit, not the working tree.
+#
+# Settings: PDL_CI_FORK=OWNER    where to look for the CI run (default: the owner of "origin")
+#           PDL_SKIP_DEBIAN=1    leave out check 4
 set -euo pipefail
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+url=${2:-}
+jobs=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
+repo=$(basename "${url:-$PWD}" .git)
+fail() { printf 'ERROR: %s\n' "$@" >&2; exit 1; }
+say()  { echo "=== [pre-push] $* ==="; }
 
-if command -v actionlint >/dev/null 2>&1 && [ -d .github/workflows ]; then
-  echo "=== [pre-push] Running actionlint ==="
-  actionlint .github/workflows/*.yml
-fi
+check_ci_run() {  # COMMIT: all of CI must have passed on the fork
+  local owner=${PDL_CI_FORK:-} runs
+  [ -n "$owner" ] || owner=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]([^/]+)/.*$#\1#')
+  [ "$owner" != PDLPorters ] || fail 'origin is PDLPorters. Set PDL_CI_FORK to the owner of your fork.'
+  command -v gh > /dev/null || fail 'gh is needed to look up the CI result.'
+  say "Looking up CI for ${1:0:7} on $owner/$repo"
+  runs=$(gh run list -R "$owner/$repo" -c "$1" --json name,status,conclusion \
+    -q '.[] | select(.conclusion != "skipped") | .name + ": " + (if .status == "completed" then .conclusion else .status end)') \
+    || fail "cannot read the CI runs of $owner/$repo"
+  [ -n "$runs" ] || fail "CI has not run for this commit. Push it to $owner first, and wait for it."
+  ! grep -v ': success$' <<< "$runs" || fail "CI has not passed on $owner/$repo. If only a GitHub runner failed, use: gh run rerun -R $owner/$repo RUN_ID --failed"
+}
 
-echo "=== [pre-push] Building & testing $(basename "$PWD") ==="
-perl Makefile.PL
-make -j"$(nproc 2>/dev/null || echo 2)"
-prove -j"$(nproc 2>/dev/null || echo 2)" -bv -It/lib t/
+check_commit() (  # COMMIT
+  work=$(mktemp -d)
+  trap 'cd /; git -C "$top" worktree remove --force "$work/$repo" 2>/dev/null; rm -rf "$work"' EXIT
+  git worktree add -q --detach "$work/$repo" "$1"
+  cd "$work/$repo"
 
-if perl -MTest::Kwalitee -e 1 2>/dev/null; then
-  echo "=== [pre-push] Running Kwalitee check ==="
-  make manifest >/dev/null 2>&1 || true
-  perl -MTest::Kwalitee -e 'kwalitee_ok()' || true
-fi
+  if [ -d .github/workflows ]; then
+    if command -v actionlint > /dev/null; then say 'Running actionlint'; actionlint .github/workflows/*.yml; fi
+    if [ -f .github/workflows/ci.yml ] && awk '/^  build-status:/ {b=1; next} /^  [a-z]/ {b=0} b' .github/workflows/ci.yml | grep -E '^ +if:|irc-notifications' > "$work/irc"; then
+      grep -q "repository_owner == 'PDLPorters'" "$work/irc" \
+        || fail "build-status in ci.yml also runs on forks. Use: if: \${{ always() && github.repository_owner == 'PDLPorters' }}"
+    fi
+  fi
 
-make distclean >/dev/null 2>&1 || true
-echo "=== [pre-push] PASSED ==="
+  if [ -f MANIFEST ]; then
+    missing=$(perl -MExtUtils::Manifest=manicheck -e '$ExtUtils::Manifest::Quiet = 1; print join q{ }, manicheck()')
+    [ -z "$missing" ] || fail "MANIFEST lists files that are not in the commit: $missing"
+  fi
+
+  if [ -f Makefile.PL ]; then
+    say "Building and testing $repo ${1:0:7}"
+    perl Makefile.PL
+    make -j"$jobs"
+    prove -j"$jobs" -bv -It/lib t/
+    make distclean > /dev/null 2>&1 || true
+  fi
+
+  image=maint/verify-readme/Dockerfile.debian
+  if [ -z "${PDL_SKIP_DEBIAN:-}" ] && [ -f "$image" ] && grep -qs '^  docker-verify:' .github/workflows/ci.yml; then
+    tool=$(command -v podman || command -v docker || true)
+    if [ -z "$tool" ]; then
+      echo 'WARNING: no podman or docker, so the Debian image is not checked' >&2
+    else
+      say 'Building the Debian image, as CI does'
+      sed 's|COPY PDL/[^ ]*/ |COPY . |; s|^FROM debian:|FROM docker.io/library/debian:|' "$image" > "$work/Dockerfile"
+      # Debian sid changes daily, so never use layers from an earlier day.
+      printf '\nLABEL pdl-pre-push=1\n' >> "$work/Dockerfile"
+      sed -i.bak "s|^ENV DEBIAN_FRONTEND.*|&\nENV PRE_PUSH_DAY=$(date +%F)|" "$work/Dockerfile"
+      "$tool" pull -q docker.io/library/debian:sid > /dev/null
+      "$tool" build -q -f "$work/Dockerfile" -t "pdl-pre-push-$(tr 'A-Z' 'a-z' <<< "$repo")" . > "$work/build.log" 2>&1 \
+        || { tail -25 "$work/build.log" >&2; fail 'the Debian image does not build'; }
+    fi
+  fi
+)
+
+top=$(git rev-parse --show-toplevel)
+cd "$top"
+if [ -t 0 ]; then refs="HEAD $(git rev-parse HEAD) HEAD 0"; else refs=$(cat); fi
+done=''
+while read -r _ commit remote_ref _; do
+  [ -n "${commit:-}" ] && [ -n "${commit//0/}" ] || continue    # deleting a branch
+  commit=$(git rev-parse "$commit^{commit}")
+  if [[ $url == *[:/]PDLPorters/* && $remote_ref == refs/heads/* ]]; then check_ci_run "$commit" < /dev/null; fi
+  # Not "check || check_commit": that would turn off "set -e" inside the function.
+  if [[ $done == *"$commit"* ]]; then continue; fi
+  check_commit "$commit" < /dev/null
+  done+=" $commit"
+done <<< "$refs"
+say PASSED

@@ -36,3 +36,15 @@ make -j$(nproc)
 prove -j$(nproc) -bv t/
 ```
 Join us in `#pdl` on `irc.perl.org` or [GitHub Discussions](https://github.com/PDLPorters/PDL-ML/discussions).
+
+### Pre-push Checks
+
+Run `git config core.hooksPath /path/to/PDL-ML/dot-git/hooks` in each repository to use the shared hooks. `pre-push` tests a clean checkout of the commit you push:
+
+- The build status job cannot run on forks, and every file in `MANIFEST` exists. Workflows are checked too if `actionlint` is installed.
+
+- The distribution builds and passes its tests.
+
+- The Debian image that CI builds can be built. This needs `podman` or `docker`, and takes about two minutes. Set `PDL_SKIP_DEBIAN=1` to leave it out.
+
+- A push to a PDLPorters branch is refused unless the same commit has passed all of CI on your fork. This covers the systems you do not have, such as Windows and macOS. It needs `gh`. Set `PDL_CI_FORK` if `origin` is not your fork.
