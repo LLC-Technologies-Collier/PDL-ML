@@ -1,6 +1,13 @@
 Revision history for PDL-ML
 
 {{$NEXT}}
+    - Add PDL::ML::Monitor (JS divergence, PSI, KS statistic, drift checks, slice fairness metrics).
+    - Add PDL::ML::Explain (permutation importance, sampled Shapley, integrated gradients).
+    - Add PDL::ML::Registry (file-backed JSON model registry with flock, SHA-256 verification, aliases, and rollback).
+    - Add PDL::ML::Tune (cross_validate, grid_search, random_search with k-fold, stratified, and time-series splits).
+    - Add PDL::ML::Guard (heuristic PII redaction, prompt-injection detection, content checks, groundedness, and rubric evaluation).
+    - Add PDL::ML::Cloud::VertexAI (optional GCP Vertex AI, Model Armor, and Cloud DLP REST client).
+    - Require Perl 5.016 and declare core/suggested dependencies in Makefile.PL.
     - Say in CONTRIBUTING.md how to document functions so that pdldoc lists them.
     - Document every public function under FUNCTIONS or METHODS with a =for ref line, so that pdldoc lists it, and test this in t/pdldoc.t.
     - Add the issue-notify workflow, which reports issues and pull requests in #pdl.
