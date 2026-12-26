@@ -1,6 +1,7 @@
 Revision history for PDL-ML
 
 {{$NEXT}}
+    - Add benchmarks for model servers to maint/benchmarks: speed, coding tasks, prompt reuse, concurrent requests, and a soak test, with a README for all of the scripts there.
 
 0.006  2026-12-24
     - docs: publish public-safe pdl-ecosystem skill in skills/pdl-ecosystem/SKILL.md
