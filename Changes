@@ -6,7 +6,7 @@ Revision history for PDL-ML
     - Add PDL::ML::Registry (file-backed JSON model registry with flock, SHA-256 verification, aliases, and rollback).
     - Add PDL::ML::Tune (cross_validate, grid_search, random_search with k-fold, stratified, and time-series splits).
     - Add PDL::ML::Guard (heuristic PII redaction, prompt-injection detection, content checks, groundedness, and rubric evaluation).
-    - Add PDL::ML::Cloud::VertexAI (optional GCP Vertex AI, Model Armor, and Cloud DLP REST client).
+    - Add PDL::ML::Cloud::GCP shared REST/auth base, extend PDL::ML::Cloud::VertexAI (predict, generate_content, create_custom_job/get_custom_job, create_training_pipeline/get_training_pipeline, get_operation, global location), and add PDL::ML::Cloud::BigQueryML and PDL::ML::Cloud::Pretrained.
     - Require Perl 5.016 and declare core/suggested dependencies in Makefile.PL.
     - Say in CONTRIBUTING.md how to document functions so that pdldoc lists them.
     - Document every public function under FUNCTIONS or METHODS with a =for ref line, so that pdldoc lists it, and test this in t/pdldoc.t.

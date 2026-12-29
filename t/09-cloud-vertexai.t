@@ -2,18 +2,25 @@ use 5.016;
 use strict;
 use warnings;
 use Test::More;
+use Test::PDL;
 use JSON::PP ();
+use PDL::LiteF;
 use PDL::ML::Cloud::VertexAI;
 
 my @calls;
+my $next_response;
 my $mock_http = sub {
     my ($method, $url, $opts) = @_;
     push @calls, { method => $method, url => $url, opts => $opts };
+    my $payload = defined $next_response
+        ? $next_response
+        : { ok => 1, method => $method, url => $url };
+    $next_response = undef;
     return {
         success => 1,
         status  => 200,
         reason  => 'OK',
-        content => JSON::PP::encode_json({ ok => 1, method => $method, url => $url }),
+        content => JSON::PP::encode_json($payload),
     };
 };
 
@@ -58,6 +65,72 @@ like($calls[-1]{url}, qr{:sanitizeModelResponse\z}, 'sanitize_response URL');
 $client->deidentify_pii('alice@example.com');
 like($calls[-1]{url}, qr{dlp\.googleapis\.com/v2/projects/my-gcp-proj/locations/us-central1/content:deidentify\z},
     'deidentify_pii URL');
+
+# predict with 2D PDL ndarray and as_pdl => 1
+$next_response = { predictions => [ [0.1, 0.9], [0.8, 0.2] ] };
+my $X = pdl(double, [ [1, 2], [3, 4] ]);
+my $pred = $client->predict('ep-2', $X, as_pdl => 1, parameters => { threshold => 0.5 });
+like($calls[-1]{url}, qr{/endpoints/ep-2:predict\z}, 'predict URL');
+my $sent = JSON::PP::decode_json($calls[-1]{opts}{content});
+ok(!exists $sent->{as_pdl}, 'as_pdl stripped from JSON payload');
+is_deeply($sent->{instances}, [ [1, 2], [3, 4] ], '2D PDL converted to row-major instances');
+is($sent->{parameters}{threshold}, 0.5, 'parameters forwarded');
+ok(defined $pred->{predictions_pdl}, 'predictions_pdl attached');
+is_pdl($pred->{predictions_pdl}, pdl(double, [ [0.1, 0.9], [0.8, 0.2] ]), '2D predictions_pdl matches');
+
+# predict with 1D PDL ndarray and non-numeric AutoML predictions
+$next_response = { predictions => [ { classes => ['cat'], scores => [0.95] } ] };
+my $pred_automl = $client->predict('ep-2', pdl(double, [1, 2, 3]), as_pdl => 1);
+$sent = JSON::PP::decode_json($calls[-1]{opts}{content});
+is_deeply($sent->{instances}, [ [1, 2, 3] ], '1D PDL wrapped as single row');
+ok(!exists $pred_automl->{predictions_pdl}, 'non-numeric predictions omits predictions_pdl');
+
+# predict validation: 0D, BAD, NaN, empty arrayref
+ok(!eval { $client->predict('ep-2', pdl(42)); 1 }, '0D PDL rejected');
+my $bad = pdl(double, [1, 2])->setbadat(0);
+ok(!eval { $client->predict('ep-2', $bad); 1 }, 'BAD PDL rejected');
+ok(!eval { $client->predict('ep-2', pdl(double, [1, 'nan'])); 1 }, 'NaN PDL rejected');
+ok(!eval { $client->predict('ep-2', []); 1 }, 'empty arrayref rejected');
+
+# generate_content (regional & global)
+$client->generate_content('gemini-2.5-flash', 'Hello Gemini', generationConfig => { temperature => 0.2 });
+like($calls[-1]{url}, qr{/publishers/google/models/gemini-2\.5-flash:generateContent\z}, 'generate_content URL');
+$sent = JSON::PP::decode_json($calls[-1]{opts}{content});
+is($sent->{contents}[0]{parts}[0]{text}, 'Hello Gemini', 'string prompt wrapped');
+is($sent->{generationConfig}{temperature}, 0.2, 'generationConfig forwarded');
+
+my $global_client = PDL::ML::Cloud::VertexAI->new(
+    project     => 'my-gcp-proj',
+    location    => 'global',
+    http_client => $mock_http,
+);
+$global_client->generate_content('gemini-2.5-flash', 'Hi global');
+like($calls[-1]{url}, qr{\Ahttps://aiplatform\.googleapis\.com/v1/projects/my-gcp-proj/locations/global/publishers/google/models/gemini-2\.5-flash:generateContent\z},
+    'global location uses aiplatform.googleapis.com host');
+ok(!exists $calls[-1]{opts}{headers}{Authorization}, 'Authorization omitted when no token in http_client mode');
+
+# customJobs & trainingPipelines
+$client->create_custom_job(displayName => 'cj-1', jobSpec => {});
+like($calls[-1]{url}, qr{/customJobs\z}, 'create_custom_job URL');
+$client->get_custom_job('cj-123');
+like($calls[-1]{url}, qr{/customJobs/cj-123\z}, 'get_custom_job URL');
+
+$client->create_training_pipeline(displayName => 'tp-1');
+like($calls[-1]{url}, qr{/trainingPipelines\z}, 'create_training_pipeline URL');
+$client->get_training_pipeline('tp-456');
+like($calls[-1]{url}, qr{/trainingPipelines/tp-456\z}, 'get_training_pipeline URL');
+
+# get_operation: project ID, numeric project number, path-traversal rejection
+$client->get_operation('projects/my-gcp-proj/locations/us-central1/operations/op-1');
+like($calls[-1]{url}, qr{\Ahttps://us-central1-aiplatform\.googleapis\.com/v1/projects/my-gcp-proj/locations/us-central1/operations/op-1\z},
+    'get_operation with project ID');
+$client->get_operation('projects/123456789012/locations/us-central1/models/99/operations/op-2');
+like($calls[-1]{url}, qr{/v1/projects/123456789012/locations/us-central1/models/99/operations/op-2\z},
+    'get_operation with numeric project number');
+ok(!eval { $client->get_operation('projects/my-gcp-proj/locations/us-central1/../other/operations/op-1'); 1 },
+    'get_operation rejects .. segment');
+ok(!eval { $client->get_operation('projects/my-gcp-proj/locations/us-central1/./operations/op-1'); 1 },
+    'get_operation rejects . segment');
 
 # Validation checks
 ok(!eval { PDL::ML::Cloud::VertexAI->new(project => 'BAD_PROJ', http_client => $mock_http); 1 },

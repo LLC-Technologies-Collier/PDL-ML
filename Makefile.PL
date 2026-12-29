@@ -20,6 +20,7 @@ WriteMakefile(
     PREREQ_PM => {
         'Carp'         => '0',
         'Digest::SHA'  => '0',
+        'Encode'       => '0',
         'Exporter'     => '0',
         'Fcntl'        => '0',
         'File::Copy'   => '0',
@@ -28,8 +29,10 @@ WriteMakefile(
         'File::Temp'   => '0',
         'HTTP::Tiny'   => '0',
         'JSON::PP'     => '0',
+        'MIME::Base64' => '0',
         'PDL'          => '2.093',
         'Scalar::Util' => '0',
+        'parent'       => '0',
     },
     TEST_REQUIRES => {
         'Test::More' => '0.88',
