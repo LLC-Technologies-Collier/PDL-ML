@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+DIST_NAME="$(basename "$PWD")"
+
 if command -v actionlint >/dev/null 2>&1 && [ -d .github/workflows ]; then
   echo "=== [pre-push] Running actionlint ==="
   actionlint .github/workflows/*.yml
 fi
 
-echo "=== [pre-push] Building & testing $(basename "$PWD") ==="
+echo "=== [pre-push] Building & testing $DIST_NAME (local x86_64) ==="
 perl Makefile.PL
 make -j"$(nproc 2>/dev/null || echo 2)"
 prove -j"$(nproc 2>/dev/null || echo 2)" -bv -It/lib t/
@@ -19,13 +21,48 @@ fi
 
 make distclean >/dev/null 2>&1 || true
 
+# 1. Debian sid armhf container on rpi-00
 if [ "${PDL_PREPUSH_SKIP_ARMHF:-0}" != "1" ]; then
-  armhf_host="${PDL_PREPUSH_ARMHF_HOST:-23.181.112.208}"
+  armhf_host="${PDL_PREPUSH_ARMHF_HOST:-root@23.181.112.208}"
   armhf_image="${PDL_PREPUSH_ARMHF_IMAGE:-localhost/pdl-ci-sid-full:armhf}"
-  if ssh -o BatchMode=yes -o ConnectTimeout=3 "$armhf_host" "podman image exists '$armhf_image'" 2>/dev/null; then
-    echo "=== [pre-push] Testing $(basename "$PWD") on armhf ($armhf_host:$armhf_image) ==="
-    git archive --format=tar HEAD | ssh -o BatchMode=yes "$armhf_host" \
+  if ssh -4 -o BatchMode=yes -o ConnectTimeout=3 "$armhf_host" "podman image exists '$armhf_image'" 2>/dev/null; then
+    echo "=== [pre-push] Testing $DIST_NAME on armhf ($armhf_host:$armhf_image) ==="
+    git archive --format=tar HEAD | ssh -4 -o BatchMode=yes "$armhf_host" \
       "podman run --rm -i '$armhf_image' bash -lc 'set -euo pipefail; mkdir -p /tmp/dist && tar -xf - -C /tmp/dist && cd /tmp/dist && perl Makefile.PL && make -j\$(nproc) && prove -j\$(nproc) -bv -It/lib t/'"
+  fi
+fi
+
+# 2. Ubuntu aarch64 on jetson-orin-00
+if [ "${PDL_PREPUSH_SKIP_UBUNTU:-0}" != "1" ]; then
+  ubuntu_host="${PDL_PREPUSH_UBUNTU_HOST:-cjac@23.181.112.194}"
+  if ssh -4 -o BatchMode=yes -o ConnectTimeout=3 "$ubuntu_host" 'true' 2>/dev/null; then
+    echo "=== [pre-push] Testing $DIST_NAME on Ubuntu aarch64 ($ubuntu_host) ==="
+    git archive --format=tar HEAD | ssh -4 -o BatchMode=yes "$ubuntu_host" \
+      "bash -lc 'set -euo pipefail; eval \$(perl -I\$HOME/perl5/lib/perl5 -Mlocal::lib 2>/dev/null || true); d=\$(mktemp -d /tmp/pdl-prepush.XXXXXX); trap \"rm -rf \$d\" EXIT; tar -xf - -C \"\$d\" && cd \"\$d\" && perl Makefile.PL && make -j\$(nproc) && prove -j\$(nproc) -bv -It/lib t/'"
+  fi
+fi
+
+# 3. macOS arm64 on mac-mini-00
+if [ "${PDL_PREPUSH_SKIP_MACOS:-0}" != "1" ]; then
+  macos_host="${PDL_PREPUSH_MACOS_HOST:-cjac@23.181.112.199}"
+  if ssh -4 -o BatchMode=yes -o ConnectTimeout=3 "$macos_host" 'true' 2>/dev/null; then
+    echo "=== [pre-push] Testing $DIST_NAME on macOS arm64 ($macos_host) ==="
+    git archive --format=tar HEAD | ssh -4 -o BatchMode=yes "$macos_host" \
+      "bash -lc 'set -euo pipefail; export PATH=\"/opt/homebrew/bin:\$HOME/perl5/bin:\$PATH\"; eval \$(perl -I\$HOME/perl5/lib/perl5 -Mlocal::lib 2>/dev/null || true); d=\$(mktemp -d /tmp/pdl-prepush.XXXXXX); trap \"rm -rf \$d\" EXIT; tar -xf - -C \"\$d\" && cd \"\$d\" && perl Makefile.PL && make -j\$(sysctl -n hw.ncpu) && prove -j\$(sysctl -n hw.ncpu) -bv -It/lib t/'"
+  fi
+fi
+
+# 4. Windows x86_64 on ryzen-01 (Strawberry Perl)
+if [ "${PDL_PREPUSH_SKIP_WINDOWS:-0}" != "1" ]; then
+  win_host="${PDL_PREPUSH_WINDOWS_HOST:-cjac@23.181.112.207}"
+  if ssh -4 -o BatchMode=yes -o ConnectTimeout=3 "$win_host" 'cmd /c echo ok' >/dev/null 2>&1; then
+    echo "=== [pre-push] Testing $DIST_NAME on Windows x86_64 ($win_host) ==="
+    tmp_tar="/tmp/pdl-prepush-win-$$.tar"
+    git archive --format=tar -o "$tmp_tar" HEAD
+    scp -4 -o BatchMode=yes "$tmp_tar" "${win_host}:C:/Users/cjac/pdl-prepush.tar" >/dev/null
+    rm -f "$tmp_tar"
+    ssh -4 -o BatchMode=yes "$win_host" \
+      'powershell -NoProfile -Command "$ErrorActionPreference=\"Stop\"; $d=\"C:\Users\cjac\pdl-prepush-dir\"; if (Test-Path $d) { Remove-Item -Recurse -Force $d }; New-Item -ItemType Directory -Path $d | Out-Null; tar -xf C:\Users\cjac\pdl-prepush.tar -C $d; Set-Location $d; perl Makefile.PL; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; gmake; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; prove -bv -It/lib t/; $rc=$LASTEXITCODE; Set-Location C:\Users\cjac; Remove-Item -Recurse -Force $d, C:\Users\cjac\pdl-prepush.tar -ErrorAction SilentlyContinue; exit $rc"'
   fi
 fi
 

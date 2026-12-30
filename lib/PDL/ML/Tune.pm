@@ -392,6 +392,14 @@ PDL::ML::Tune - Cross-validation and hyperparameter search for PDL::ML
     my $grid = grid_search($factory, { C => [0.1, 1, 10] }, $X, $y);
     my $rnd  = random_search($factory, { lr => { type => 'log_uniform', low => 1e-4, high => 1e-1 } }, $X, $y, n_iter => 8);
 
+    # Subject-grouped cross-validation (keeping all samples of a subject in one fold)
+    use PDL::ML::Dataset qw(group_split);
+    my $gcv = cross_validate(
+        $factory, $X, $y,
+        metric   => 'mse',
+        splitter => sub { group_split(@_, $groups, n_splits => 5) },
+    );
+
 =head1 DESCRIPTION
 
 C<PDL::ML::Tune> provides self-contained cross-validation, grid search, and

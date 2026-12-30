@@ -26,6 +26,7 @@ use Test::PDL::ML;
             b           => 0.0,
             lr          => ($opts{lr} // 0.05),
             nan_at_call => $opts{nan_at_call},
+            bad_at_call => $opts{bad_at_call},
             calls       => 0,
         }, $class;
     }
@@ -52,6 +53,9 @@ use Test::PDL::ML;
         $self->{calls}++;
         if (defined($self->{nan_at_call}) && $self->{calls} == $self->{nan_at_call}) {
             return 'nan';
+        }
+        if (defined($self->{bad_at_call}) && $self->{calls} == $self->{bad_at_call}) {
+            return pdl(float, 'BAD')->squeeze;
         }
         my $err  = $self->predict($X) - $y;
         my $loss = (($err * $err)->avg)->sclr;
@@ -176,6 +180,16 @@ subtest 'fail-closed NaN/Inf and validation guards' => sub {
     };
     like($@, qr/Non-finite loss/, 'croaks on NaN loss');
     ok(-f "$dir/ckpt/last.ckpt", 'epoch 1 checkpoint preserved on epoch 2 NaN');
+
+    my $bad_tr = Local::LinearTrainer->new(lr => 0.05, bad_at_call => 1);
+    eval {
+        train_loop(
+            trainer    => $bad_tr,
+            train_data => [ [ $X, $y ] ],
+            epochs     => 2,
+        );
+    };
+    like($@, qr/BAD loss/, 'croaks on BAD PDL loss instead of treating sclr as finite');
 
     eval {
         train_loop(

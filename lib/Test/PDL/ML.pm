@@ -196,6 +196,7 @@ sub is_checkpoint_compatible {
 sub _extract_finite_loss {
     my ($loss) = @_;
     if (blessed($loss) && $loss->isa('PDL') && $loss->nelem == 1) {
+        return undef if $loss->badflag && $loss->isbad->any;
         $loss = $loss->sclr;
     }
     return undef
