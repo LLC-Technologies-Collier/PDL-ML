@@ -1,6 +1,8 @@
 Revision history for PDL-ML
 
 {{$NEXT}}
+
+0.007  2026-12-30
     - Add PDL::ML::Monitor (JS divergence, PSI, KS statistic, drift checks, slice fairness metrics).
     - Add PDL::ML::Explain (permutation importance, sampled Shapley, integrated gradients).
     - Add PDL::ML::Registry (file-backed JSON model registry with flock, SHA-256 verification, aliases, and rollback).
