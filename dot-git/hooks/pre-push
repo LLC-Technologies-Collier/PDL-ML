@@ -8,6 +8,15 @@ if command -v actionlint >/dev/null 2>&1 && [ -d .github/workflows ]; then
   actionlint .github/workflows/*.yml
 fi
 
+if [ -f Makefile.PL ] && [ -f .github/workflows/ci.yml ]; then
+  for mod in $(grep -oE '^\s*use\s+(ExtUtils::CppGuess|Alien::[A-Za-z0-9_:]+)' Makefile.PL | awk '{print $2}' | sort -u); do
+    if ! grep -qE "dist-perl-deps-configure:.*\b${mod}\b" .github/workflows/ci.yml; then
+      echo "ERROR: Makefile.PL uses '$mod' but .github/workflows/ci.yml is missing it in dist-perl-deps-configure" >&2
+      exit 1
+    fi
+  done
+fi
+
 echo "=== [pre-push] Building & testing $DIST_NAME (local x86_64) ==="
 perl Makefile.PL
 make -j"$(nproc 2>/dev/null || echo 2)"
@@ -52,17 +61,19 @@ if [ "${PDL_PREPUSH_SKIP_MACOS:-0}" != "1" ]; then
   fi
 fi
 
-# 4. Windows x86_64 on ryzen-01 (Strawberry Perl)
+# 4. Windows x86_64 container on ryzen-01 (matches GHA windows-ci)
 if [ "${PDL_PREPUSH_SKIP_WINDOWS:-0}" != "1" ]; then
-  win_host="${PDL_PREPUSH_WINDOWS_HOST:-cjac@23.181.112.207}"
+  win_host="${PDL_PREPUSH_WINDOWS_HOST:-Administrator@23.181.112.207}"
+  win_image="${PDL_PREPUSH_WINDOWS_IMAGE:-cjacgoog/pdl-ml-ci-windows:5.42-pdl-base}"
   if ssh -4 -o BatchMode=yes -o ConnectTimeout=3 "$win_host" 'cmd /c echo ok' >/dev/null 2>&1; then
-    echo "=== [pre-push] Testing $DIST_NAME on Windows x86_64 ($win_host) ==="
+    echo "=== [pre-push] Testing $DIST_NAME on Windows x86_64 ($win_host:$win_image) ==="
     tmp_tar="/tmp/pdl-prepush-win-$$.tar"
     git archive --format=tar -o "$tmp_tar" HEAD
-    scp -4 -o BatchMode=yes "$tmp_tar" "${win_host}:C:/Users/cjac/pdl-prepush.tar" >/dev/null
+    scp -4 -o BatchMode=yes "$tmp_tar" "${win_host}:C:/Windows/Temp/pdl-prepush.tar" >/dev/null
     rm -f "$tmp_tar"
-    ssh -4 -o BatchMode=yes "$win_host" \
-      'powershell -NoProfile -Command "$ErrorActionPreference=\"Stop\"; $d=\"C:\Users\cjac\pdl-prepush-dir\"; if (Test-Path $d) { Remove-Item -Recurse -Force $d }; New-Item -ItemType Directory -Path $d | Out-Null; tar -xf C:\Users\cjac\pdl-prepush.tar -C $d; Set-Location $d; perl Makefile.PL; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; gmake; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; prove -bv -It/lib t/; $rc=$LASTEXITCODE; Set-Location C:\Users\cjac; Remove-Item -Recurse -Force $d, C:\Users\cjac\pdl-prepush.tar -ErrorAction SilentlyContinue; exit $rc"'
+    win_ps="\$ErrorActionPreference='Stop'; \$env:PATH='C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\Docker;'+\$env:PATH; \$d='C:\Windows\Temp\pdl-prepush-dir'; if (Test-Path \$d) { Remove-Item -Recurse -Force \$d }; New-Item -ItemType Directory -Path \$d | Out-Null; tar -xf C:\Windows\Temp\pdl-prepush.tar -C \$d; docker run --rm -v \"\${d}:C:\src\" -w C:\src '$win_image' powershell -NoProfile -Command \"perl Makefile.PL; if (\\\$LASTEXITCODE -ne 0) { exit \\\$LASTEXITCODE }; gmake; if (\\\$LASTEXITCODE -ne 0) { exit \\\$LASTEXITCODE }; gmake test; exit \\\$LASTEXITCODE\"; \$rc=\$LASTEXITCODE; Remove-Item -Recurse -Force \$d, C:\Windows\Temp\pdl-prepush.tar -ErrorAction SilentlyContinue; exit \$rc"
+    win_enc="$(printf '%s' "$win_ps" | iconv -f UTF-8 -t UTF-16LE | base64 -w0)"
+    ssh -4 -o BatchMode=yes "$win_host" "powershell -NoProfile -EncodedCommand $win_enc"
   fi
 fi
 
