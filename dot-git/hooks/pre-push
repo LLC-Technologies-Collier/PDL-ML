@@ -71,7 +71,7 @@ if [ "${PDL_PREPUSH_SKIP_WINDOWS:-0}" != "1" ]; then
     git archive --format=tar -o "$tmp_tar" HEAD
     scp -4 -o BatchMode=yes "$tmp_tar" "${win_host}:C:/Windows/Temp/pdl-prepush.tar" >/dev/null
     rm -f "$tmp_tar"
-    win_ps="\$ErrorActionPreference='Stop'; \$env:PATH='C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\Docker;'+\$env:PATH; \$d='C:\Windows\Temp\pdl-prepush-dir'; if (Test-Path \$d) { Remove-Item -Recurse -Force \$d }; New-Item -ItemType Directory -Path \$d | Out-Null; tar -xf C:\Windows\Temp\pdl-prepush.tar -C \$d; docker run --rm -v \"\${d}:C:\src\" -w C:\src '$win_image' powershell -NoProfile -Command \"perl Makefile.PL; if (\\\$LASTEXITCODE -ne 0) { exit \\\$LASTEXITCODE }; gmake; if (\\\$LASTEXITCODE -ne 0) { exit \\\$LASTEXITCODE }; gmake test; exit \\\$LASTEXITCODE\"; \$rc=\$LASTEXITCODE; Remove-Item -Recurse -Force \$d, C:\Windows\Temp\pdl-prepush.tar -ErrorAction SilentlyContinue; exit \$rc"
+    win_ps="\$ErrorActionPreference='Stop'; \$env:PATH='C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\Docker;'+\$env:PATH; \$d='C:\Windows\Temp\pdl-prepush-dir'; if (Test-Path \$d) { Remove-Item -Recurse -Force \$d }; New-Item -ItemType Directory -Path \$d | Out-Null; tar -xf C:\Windows\Temp\pdl-prepush.tar -C \$d; docker run --rm -v \"\${d}:C:\src\" -w C:\src '$win_image' cmd /c \"perl Makefile.PL && gmake && gmake test\"; \$rc=\$LASTEXITCODE; Remove-Item -Recurse -Force \$d, C:\Windows\Temp\pdl-prepush.tar -ErrorAction SilentlyContinue; exit \$rc"
     win_enc="$(printf '%s' "$win_ps" | iconv -f UTF-8 -t UTF-16LE | base64 -w0)"
     ssh -4 -o BatchMode=yes "$win_host" "powershell -NoProfile -EncodedCommand $win_enc"
   fi
