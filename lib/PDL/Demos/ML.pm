@@ -153,7 +153,7 @@ prediction and notes the handoff to L<PDL::ML::Serve>.
 
 =back
 
-=head1 FUNCTIONS AND METHODS
+=head1 FUNCTIONS
 
 =head2 info
 
