@@ -153,6 +153,20 @@ prediction and notes the handoff to L<PDL::ML::Serve>.
 
 =back
 
+=head1 FUNCTIONS AND METHODS
+
+=head2 info
+
+=for ref
+
+C<info> in L<PDL::Demos::ML> (Interactive PDL::Demos showcase for PDL::ML).
+
+=head2 demo
+
+=for ref
+
+C<demo> in L<PDL::Demos::ML> (Interactive PDL::Demos showcase for PDL::ML).
+
 =head1 SEE ALSO
 
 L<PDL::Demos>, L<PDL::ML>, L<PDL::ML::Train>, L<PDL::ML::Registry>,
